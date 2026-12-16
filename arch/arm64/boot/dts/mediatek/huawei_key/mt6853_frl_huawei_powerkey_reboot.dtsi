@@ -1,0 +1,4 @@
+&keypad {
+  /* 0:8s; 1:11s; 2:14s; 3:5s */
+  powerkey-restart-time = <0>;
+};
