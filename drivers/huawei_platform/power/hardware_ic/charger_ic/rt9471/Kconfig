@@ -1,3 +1,0 @@
-config RT9471_CHARGER
-        bool "rt9471 charger"
-        default n
