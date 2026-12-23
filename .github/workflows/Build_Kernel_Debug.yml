@@ -1,0 +1,567 @@
+﻿name: Build_Kernel_Debug
+on:
+  workflow_dispatch:
+    inputs:
+      ksunext_command:
+        description: 'KernelSU-Next自定义集成命令'
+        required: false
+        type: string
+        default: 'curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/dev/kernel/setup.sh" | bash -s legacy'
+      rksu_command:
+        description: 'RKSU自定义集成命令'
+        required: false
+        type: string
+        default: 'curl -LSs "https://raw.githubusercontent.com/xixiaobei-bei/KernelSU/main/kernel/setup.sh" | bash'
+      sukisu_command:
+        description: 'SukiSU-Nova自定义集成命令'
+        required: false
+        type: string
+        default: 'curl -LSs "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU/raw/branch/main/kernel/setup.sh" | bash -s builtin-new'
+      bakasu_command:
+        description: 'BakaSU自定义集成命令'
+        required: false
+        type: string
+        default: 'curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash'
+      selected_branches:
+        description: '要编译的分支名称，多个用英文逗号分隔（留空表示全部）'
+        required: false
+        type: string
+        default: ''
+      enable_pm:
+        description: '是否编译PM版本'
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:20.04
+      options: --privileged
+    defaults:
+      run:
+        shell: bash
+
+    timeout-minutes: 480
+    strategy:
+      fail-fast: false
+      matrix:
+        branch:
+          - MHA_EMUI9.0_KernelSU
+          - MHA_EMUI9.0_KernelSU-Next
+          - MHA_EMUI9.0_SukiSU-Nova
+          - MHA_EMUI9.0_RKSU
+          - MHA_EMUI9.0_BakaSU
+          - MHA_EMUI9.0_BakaSU_SuSFS_KPM
+          - MHA_HarmonyOS2.0_KernelSU
+          - MHA_HarmonyOS2.0_KernelSU-Next
+          - MHA_HarmonyOS2.0_KernelSU-Next_DroidSpace
+          - MHA_HarmonyOS2.0_SukiSU-Nova
+          - MHA_HarmonyOS2.0_RKSU
+          - MHA_HarmonyOS2.0_BakaSU
+          - MHA_HarmonyOS2.0_BakaSU_SuSFS_KPM
+          - DUK_HarmonyOS2.0_KernelSU
+          - VCE_EMUI9.0_KernelSU
+          - VCE_EMUI9.0_SukiSU-Nova
+          - VTR_EMUI9.0_KernelSU
+          - VTR_EMUI9.1_KernelSU
+          - VTR_HarmonyOS2.0_KernelSU
+          - VKY_EMUI9.0_RKSU
+          - VKY_HarmonyOS2.0_RKSU
+          - JKM_EMUI9.1_KernelSU
+          - JKM_HarmonyOS2.0_KernelSU
+          - STF_EMUI9.0_KernelSU
+          - STK_EMUI9.1_RKSU
+          - SEA-AL00-TL00_EMUI9.1_RKSU
+          - SEA-AL10-TL10-TL10HKA_EMUI9.1_BakaSU
+          - INE_EMUI9.1_RKSU
+          - CDY_HarmonyOS2.0_KernelSU
+          - ALP_EMUI9.1_RKSU
+          - GLK_EMUI9.1_RKSU
+          - ALP_EMUI9.0_RKSU
+          - ALP_EMUI9.1_SukiSU-Nova
+          - BND_EMUI9.1_RKSU
+          - CPN_LineageOS17.1_KernelSU-Next
+          - EML_EMUI9.1_KernelSU
+          - BLA_EMUI9.1_KernelSU
+          - LYA_EMUI9.0_RKSU
+          - PAR_HarmonyOS2.0_RKSU
+          - NEO_EMUI9.0_RKSU
+          - ELE_EMUI9.1_RKSU
+          - HWI_HarmonyOS2.0_RKSU
+          - FLA_EMUI9.1_RKSU
+          - HRY_EMUI9.1_RKSU
+          - VCE_HarmonyOS3.0_RKSU
+          - HLK_EMUI10.1_RKSU
+          - MAR_EMUI10.0_RKSU
+          - CDY_HarmonyOS2.0_RKSU
+          - CDY_HarmonyOS3.0_RKSU
+          - COR_EMUI9.1_RKSU
+          - POT_EMUI9.0_RKSU
+          - ELS-AL00_EMUI10.1_RKSU
+          - LDN_EMUI8.0_BakaSU
+          - ELE_HarmonyOS2.0_RKSU
+          - AGS2_EMUI9.1_RKSU
+          - SHT_EMUI9.1_RKSU
+          - CLT_HarmonyOS3.0_RKSU
+          - HMA_EMUI9.0_SukiSU-Nova
+          - SEA_HarmonyOS4.0_SukiSU-Nova
+          - PCT_EMUI9.1_SukiSU-Nova
+          - SPN_EMUI9.1_SukiSU-Nova
+          - BLA_HarmonyOS2.0_SukiSU-Nova
+        pm: [false, true]
+
+    steps:
+      - name: Check branch selection
+        id: check_branch
+        run: |
+          SELECTED="${{ github.event.inputs.selected_branches }}"
+          CURRENT="${{ matrix.branch }}"
+          if [ -z "$SELECTED" ]; then
+            echo "skip=false" >> $GITHUB_OUTPUT
+          else
+            if echo "$SELECTED" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -qxF "$CURRENT"; then
+              echo "skip=false" >> $GITHUB_OUTPUT
+            else
+              echo "skip=true" >> $GITHUB_OUTPUT
+            fi
+          fi
+
+      - name: Check PM mode selection
+        id: check_pm
+        run: |
+          ENABLE_PM="${{ github.event.inputs.enable_pm }}"
+          CURRENT_PM="${{ matrix.pm }}"
+          if [ "$ENABLE_PM" = "true" ]; then
+            echo "skip=false" >> $GITHUB_OUTPUT
+          else
+            if [ "$CURRENT_PM" = "true" ]; then
+              echo "skip=true" >> $GITHUB_OUTPUT
+            else
+              echo "skip=false" >> $GITHUB_OUTPUT
+            fi
+          fi
+
+      - name: Combine skip conditions
+        id: should_skip
+        run: |
+          if [ "${{ steps.check_branch.outputs.skip }}" = "true" ] || [ "${{ steps.check_pm.outputs.skip }}" = "true" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Skip this job due to user selection
+        if: steps.should_skip.outputs.skip == 'true'
+        run: |
+          echo "Skipping branch ${{ matrix.branch }} (pm=${{ matrix.pm }}) because it does not match user selection."
+          exit 0
+
+      - name: Checkout
+        if: steps.should_skip.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          submodules: false
+          fetch-depth: 1
+          lfs: false
+
+      - name: Set build vars
+        if: steps.should_skip.outputs.skip != 'true'
+        run: |
+          if [ "${{ matrix.pm }}" = "true" ]; then
+            echo "PM_SUFFIX=_PM" >> $GITHUB_ENV
+            ARTIFACT_NAME="${{ matrix.branch }}_PM"
+          else
+            echo "PM_SUFFIX=" >> $GITHUB_ENV
+            ARTIFACT_NAME="${{ matrix.branch }}"
+          fi
+
+          BRANCH='${{ matrix.branch }}'
+
+          DEVICE="${BRANCH%%_*}"
+          REST="${BRANCH#*_}"
+          OSVER="${REST%%_*}"
+          KEY="${DEVICE}_${OSVER}"
+
+          case "$KEY" in
+            # ---------- hi3660 / os 9 / gcc ----------
+            MHA_EMUI9.0|MHA_HarmonyOS2.0|DUK_HarmonyOS2.0|VTR_EMUI9.0|VTR_EMUI9.1|VTR_HarmonyOS2.0|VKY_EMUI9.0|VKY_HarmonyOS2.0|STF_EMUI9.0|HWI_HarmonyOS2.0|SHT_EMUI9.1)
+              DEFCONFIG="merge_hi3660_defconfig"
+              os_version="9"
+              tool="gcc"
+              ak3="false" ;;
+
+            # ---------- kirin710 / os 9 / gcc ----------
+            JKM_EMUI9.1|JKM_HarmonyOS2.0|STK_EMUI9.1|INE_EMUI9.1|GLK_EMUI9.1|HRY_EMUI9.1|POT_EMUI9.0)
+              DEFCONFIG="merge_kirin710_defconfig"
+              os_version="9"
+              tool="gcc"
+              ak3="false" ;;
+
+            # ---------- kirin970 / os 9 / gcc ----------
+            VCE_EMUI9.0|ALP_EMUI9.1|ALP_EMUI9.0|EML_EMUI9.1|BLA_EMUI9.1|PAR_HarmonyOS2.0|NEO_EMUI9.0|COR_EMUI9.1)
+              DEFCONFIG="merge_kirin970_defconfig"
+              os_version="9"
+              tool="gcc"
+              ak3="false" ;;
+
+            # ---------- kirin970 / os 10 / clang ----------
+            BLA_HarmonyOS2.0)
+              DEFCONFIG="merge_kirin970_defconfig"
+              os_version="10"
+              tool="clang"
+              ak3="false" ;;
+
+            # ---------- kirin980 / os 9 / gcc ----------
+            LYA_EMUI9.0|SEA-AL10-TL10-TL10HKA_EMUI9.1|ELE_EMUI9.1|HMA_EMUI9.0|PCT_EMUI9.1|SPN_EMUI9.1)
+              DEFCONFIG="merge_kirin980_defconfig"
+              os_version="9"
+              tool="gcc"
+              ak3="false" ;;
+
+            # ---------- kirin980 / os 10 /clang ----------
+            ELE_HarmonyOS2.0|SEA_HarmonyOS4.0)
+              DEFCONFIG="merge_kirin980_defconfig"
+              os_version="10"
+              tool="clang"
+              ak3="false" ;;
+
+            # ---------- hi6250 / os 9 / gcc ----------
+            BND_EMUI9.1|FLA_EMUI9.1|AGS2_EMUI9.1)
+              DEFCONFIG="merge_hi6250_defconfig"
+              os_version="9"
+              tool="gcc"
+              ak3="false" ;;
+
+            # ---------- orlando ----------
+            SEA-AL00-TL00_EMUI9.1|SPN_EMUI9.1)
+              DEFCONFIG="merge_orlando_defconfig"
+              os_version="9"
+              tool="gcc"
+              ak3="false" ;;
+            HLK_EMUI10.1)
+              DEFCONFIG="merge_orlando_defconfig"
+              os_version="10"
+              tool="clang"
+              ak3="false" ;;
+
+            # ---------- denver / os 10 / clang ----------
+            CDY_HarmonyOS2.0|CDY_HarmonyOS3.0)
+              DEFCONFIG="merge_denver_defconfig"
+              os_version="10"
+              tool="clang"
+              ak3="false" ;;
+
+            # ---------- kirin710 / os 10 / clang ----------
+            MAR_EMUI10.0)
+              DEFCONFIG="merge_kirin710_defconfig"
+              os_version="10"
+              tool="clang"
+              ak3="false" ;;
+
+            # ---------- kirin970 / os 10 ----------
+            VCE_HarmonyOS3.0)
+              DEFCONFIG="merge_kirin970_defconfig"
+              os_version="10"
+              tool="clang"
+              ak3="false" ;;
+
+            CLT_HarmonyOS3.0)
+              DEFCONFIG="merge_kirin970_defconfig"
+              os_version="10"
+              tool="clang"
+              ak3="true" ;;
+
+            # ---------- kirin990 / os 10 / clang ----------
+            ELS-AL00_EMUI10.1)
+              DEFCONFIG="merge_kirin990_defconfig"
+              os_version="10"
+              tool="clang"
+              ak3="true" ;;
+
+            # ---------- bach / os 10 / gcc ----------
+            CPN_LineageOS17.1)
+              DEFCONFIG="bach_defconfig"
+              os_version="10"
+              tool="gcc"
+              ak3="false" ;;
+
+            # ---------- other / os 8 / gcc ----------
+            LDN_EMUI8.0)
+              DEFCONFIG="auto"
+              os_version="8"
+              tool="gcc"
+              ak3="false" ;;
+
+            *)
+              echo "Unknown branch: $BRANCH (key=$KEY)" >&2
+              exit 1 ;;
+          esac
+
+          if [ -z "$DEFCONFIG" ]; then
+            echo "::error::DEFCONFIG is empty for branch $BRANCH. Please set mapping in workflow 'Set build vars' step." >&2
+            exit 1
+          fi
+
+          if [ "$ak3" = "true" ]; then
+            ARTIFACT_NAME="${ARTIFACT_NAME}_AnyKernel3"
+            ARTIFACT_FILE="${ARTIFACT_NAME}.zip"
+          else
+            ARTIFACT_FILE="${ARTIFACT_NAME}.img"
+          fi
+
+          echo "ARTIFACT_NAME=${ARTIFACT_NAME}" >> $GITHUB_ENV
+          echo "ARTIFACT_FILE=${ARTIFACT_FILE}" >> $GITHUB_ENV
+          echo "DEFCONFIG=$DEFCONFIG" >> $GITHUB_ENV
+          echo "os_version=$os_version" >> $GITHUB_ENV
+          echo "tool=$tool" >> $GITHUB_ENV
+          echo "ak3=$ak3" >> $GITHUB_ENV
+
+      - name: Install dependencies
+        if: steps.should_skip.outputs.skip != 'true'
+        run: |
+          ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+          apt update -y 
+          apt install --no-install-recommends bash sudo vim-common gcc-arm-linux-gnueabi binutils binutils-aarch64-linux-gnu wget tar make python2 flex unzip ca-certificates xz-utils mkbootimg cpio device-tree-compiler git git-lfs bc bison build-essential ccache curl flex g++-9 gcc-9 git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev -y
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+          sudo apt update
+          sudo apt install gh -y
+
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9 aarch64-linux-android-4.9
+          if [[ "$tool" == "clang" ]]; then
+            mkdir -p prebuilts/gcc/linux-x86/aarch64
+            mkdir -p prebuilts/gcc/linux-x86/arm
+            mkdir -p prebuilts/clang/host/linux-x86
+            cd prebuilts/gcc/linux-x86/aarch64
+            git clone https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9
+            cd aarch64-linux-android-4.9
+            git checkout 84fb09fafc92a3d9b4d160f049d46c3c784cc941
+            cd ../../arm
+            git clone https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9
+            cd arm-linux-androideabi-4.9
+            git checkout 5a8beef7b1aa2c8ca0dfe4a00358559d12dfa3b6
+            cd ../../../../clang/host/linux-x86
+
+            success=0
+            for i in $(seq 1 10); do
+              echo "Attempt $i/10"
+              if wget -c https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/3f889f9c9d42bae85728fa89ba5f92a01704fd83.tar.gz && tar -zxvf 3f889f9c9d42bae85728fa89ba5f92a01704fd83.tar.gz; then
+                success=1
+                break
+              fi
+              sleep 5
+            done
+
+            if [ "$success" -eq 0 ]; then
+              echo "All 10 attempts failed, running fallback"
+              cd ..
+              rm -r linux-x86
+              git clone https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86
+              cd linux-x86
+              git reset --hard 3f889f9c9d42bae85728fa89ba5f92a01704fd83
+            fi
+
+            cd ../../../../
+          fi
+
+      - name: Prepare KernelSU sources (branch-specific)
+        if: steps.should_skip.outputs.skip != 'true'
+        run: |
+          BRANCH='${{ matrix.branch }}'
+          if [ -f ".ksu-clone_skip" ]; then
+            echo "✅ 发现 .ksu-clone_skip，跳过命令执行。"
+          elif [ -f "ksuhw_cloneksu.sh" ]; then
+            echo "✅ 发现 ksuhw_cloneksu.sh，执行命令……"
+            bash ./ksuhw_cloneksu.sh
+          else
+            echo "🔧 未发现 .ksu-clone_skip或ksuhw_cloneksu.sh，执行命令……"
+              if [[ "$BRANCH" == *"KernelSU-Next"* ]]; then
+                echo "Branch contains KernelSU-Next: running KernelSU-Next setup"
+               rm -rf KernelSU-Next
+               ${{ github.event.inputs.ksunext_command }}
+              elif [[ "$BRANCH" == *"KernelSU"* ]]; then
+                echo "Branch contains KernelSU: running KernelSU main setup"
+                rm -rf KernelSU
+                curl -LSs "https://raw.githubusercontent.com/tiann/KernelSU/main/kernel/setup.sh" | bash -s v0.9.2
+              elif [[ "$BRANCH" == *"RKSU"* ]]; then
+               echo "Branch contains RKSU: running RKSU setup"
+               rm -rf KernelSU
+               ${{ github.event.inputs.rksu_command }}
+             elif [[ "$BRANCH" == *"SukiSU-Nova"* ]]; then
+                echo "Branch contains SukiSU-Nova: running SukiSU-Nova setup"
+                rm -rf KernelSU
+                ${{ github.event.inputs.sukisu_command }}
+                cd KernelSU
+                git reset --hard 4a0c01e
+              elif [[ "$BRANCH" == *"BakaSU"* ]]; then
+                echo "Branch contains BakaSU: running BakaSU setup"
+                rm -rf KernelSU
+               ${{ github.event.inputs.bakasu_command }}
+             else
+               echo "No KernelSU-related branch pattern matched; skipping vendor kernel setup"
+              fi
+          fi
+
+      - name: Build Kernel for ${{ matrix.branch }} (pm=${{ matrix.pm }})
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: steps.should_skip.outputs.skip != 'true'
+        run: |
+          CURRENT_DATE=$(date +'%Y-%m-%d')
+          if [ "${{ matrix.pm }}" = "true" ]; then
+            SELINUX_MODE="permissive"
+          else
+            SELINUX_MODE="enforcing"
+          fi
+
+          echo kernel:${SELINUX_MODE}
+          echo os_version:$os_version
+          echo tool:$tool
+          echo time:$CURRENT_DATE
+
+          sudo ln -sf /usr/bin/python2.7 /usr/bin/python
+
+          if [ -d include/config ]; then
+            echo "Find config, will remove it"
+            rm -rf include/config
+          else
+            echo "No Config, good."
+          fi
+
+          if [[ "$tool" == "gcc" ]]; then
+            export ARCH=arm64
+            export PATH=$PATH:$(pwd)/aarch64-linux-android-4.9/bin/
+            export CROSS_COMPILE=aarch64-linux-android-
+          elif [[ "$tool" == "clang" ]]; then
+            export CLANG_PREBUILTS_PATH=$(pwd)/prebuilts/clang/host/linux-x86/clang-r346389c/
+            export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$(pwd)/prebuilts/clang/host/linux-x86/clang-r346389c/lib64/
+            export CROSS_COMPILE=aarch64-linux-android-
+            export ARCH=arm64
+            export PATH=$(pwd)/prebuilts/clang/host/linux-x86/clang-r346389c/bin:$(pwd)/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9/bin:$PATH
+          fi
+
+          if [ -f "ksuhw_build.sh" ]; then
+            export PM_STATE="${{ matrix.pm }}"
+            export ARTIFACT_NAME="${ARTIFACT_NAME}"
+            bash ./ksuhw_build.sh
+          else
+            if [ "${{ matrix.pm }}" = "true" ]; then
+              sed -i 's/^# CONFIG_SECURITY_SELINUX_DEVELOP is not set$/CONFIG_SECURITY_SELINUX_DEVELOP=y/' "${PWD}/arch/arm64/configs/$DEFCONFIG"
+              sed -i 's/^\(CONFIG_LOCALVERSION=".*\)\(_xixiaobei[^"]*@Github"\)$/\1_PM\2/' "${PWD}/arch/arm64/configs/$DEFCONFIG"
+            fi
+
+            if [[ "$tool" == "gcc" ]]; then
+              make ARCH=arm64 CROSS_COMPILE_ARM32=arm-linux-gnueabi- O=out "${DEFCONFIG}"
+              make ARCH=arm64 CROSS_COMPILE_ARM32=arm-linux-gnueabi- O=out -j$(nproc --all)
+            elif [[ "$tool" == "clang" ]]; then
+              make ARCH=arm64 CROSS_COMPILE_ARM32=arm-linux-gnueabi- O=out CC="ccache clang" LLVM_IAS=0 "${DEFCONFIG}"
+              make ARCH=arm64 CROSS_COMPILE_ARM32=arm-linux-gnueabi- O=out CC="ccache clang" LLVM_IAS=0 -j$(nproc --all)
+            fi
+          fi
+
+          if grep -q "CONFIG_KPM=y" "out/.config"; then
+            echo "==========================================="
+            echo "检测到 CONFIG_KPM=y，准备进行内核修补..."
+
+            cd ./out/arch/arm64/boot/
+            gh release download --repo SukiSU-Nova/SukiSU_KernelPatch_patch --pattern "patch_linux"
+            chmod +x ./patch_linux
+
+            echo "正在运行 patch_linux 工具..."
+            ./patch_linux
+
+            if [ -f "oImage" ]; then
+                echo "检测到 oImage，替换原 Image..."
+                rm -rf Image.gz
+                mv -f oImage Image
+            fi
+
+            echo "正在重新压缩为 Image.gz..."
+            gzip -k Image
+
+            cd ../../../../
+
+            echo "==========================================="
+          else
+            echo "未检测到 CONFIG_KPM 开启，跳过 KPM 修补流程。"
+          fi
+
+          if [ -f "ksuhw_pack.sh" ]; then
+            bash ./ksuhw_pack.sh
+          elif [ "$ak3" = "true" ]; then
+            git clone https://github.com/xixiaobei-bei/AnyKernel3 AnyKernel3
+            cp out/arch/arm64/boot/Image AnyKernel3/
+            cd AnyKernel3
+            zip -r9 "${ARTIFACT_NAME}.zip" *
+            cd ..
+            cp AnyKernel3/"${ARTIFACT_NAME}.zip" ./
+          else
+            if [ "$os_version" = "9" ]; then
+              cmdline=(
+                  --kernel out/arch/arm64/boot/Image.gz
+                  --base 0x0
+                  --cmdline "loglevel=4 initcall_debug=n page_tracker=on slub_min_objects=16 unmovable_isolate1=2:192M,3:224M,4:256M printktimer=0xfff0a000,0x534,0x538 androidboot.selinux=${SELINUX_MODE} buildvariant=user"
+                  --tags_offset 0x07A00000
+                  --kernel_offset 0x00080000
+                  --ramdisk_offset 0x07c00000
+                  --header_version 1
+                  --os_version 9
+                  --os_patch_level "$CURRENT_DATE"
+                  --output "${ARTIFACT_NAME}.img"
+              )
+            elif [ "$os_version" = "8" ]; then
+              cmdline=(
+                  --kernel out/arch/arm64/boot/Image.gz
+                  --base 0x400000
+                  --cmdline "loglevel=4 initcall_debug=n page_tracker=on slub_min_objects=12 unmovable_isolate1=2:192M,3:224M,4:256M printktimer=0xfff0a000,0x534,0x538 androidboot.selinux=${SELINUX_MODE} buildvariant=user"
+                  --tags_offset 0x07A00000
+                  --kernel_offset 0x00080000
+                  --ramdisk_offset 0x07c00000
+                  --os_version 8.0.0
+                  --os_patch_level "$CURRENT_DATE"
+                  --output "${ARTIFACT_NAME}.img"
+              )
+            elif [ "$os_version" = "10" ]; then
+              cmdline=(
+                  --kernel out/arch/arm64/boot/Image.gz
+                  --base 0x0
+                  --cmdline "loglevel=4 page_tracker=on ssbd=kernel printktimer=0xfff0a000,0x534,0x538 androidboot.selinux=${SELINUX_MODE} unmovable_isolate1=2:192M,3:224M,4:256M buildvariant=user"
+                  --tags_offset 0x66000000
+                  --kernel_offset 0x00080000
+                  --ramdisk_offset 0x66200000
+                  --header_version 1
+                  --os_version 10
+                  --os_patch_level "$CURRENT_DATE"
+                  --output "${ARTIFACT_NAME}.img"
+              )
+            fi
+            if [ -f "tools/mkbootimg" ]; then
+              echo "使用 tools/mkbootimg 生成镜像..."
+              cp ./out/arch/arm64/boot/Image.gz ./tools/
+              sed -i 's/--kernel[[:space:]]\+kernel/--kernel Image.gz/g' tools/pack_kernerimage_cmd.sh
+              sed -i 's/--output[[:space:]]\+.*$/--output "${ARTIFACT_NAME}.img"/g' tools/pack_kernerimage_cmd.sh
+              sed -i 's/androidboot.selinux=enforcing/androidboot.selinux=${SELINUX_MODE}/g' tools/pack_kernerimage_cmd.sh
+              sed -i 's/androidboot.selinux=permissive/androidboot.selinux=${SELINUX_MODE}/g' tools/pack_kernerimage_cmd.sh
+              sed -i 's/\(--os_patch_level\)[[:space:]]\+[^[:space:]]\+[[:space:]]\+\(--output[[:space:]]\+"${ARTIFACT_NAME}\.img"\)/\1 "$CURRENT_DATE" \2/g' tools/pack_kernerimage_cmd.sh
+              cd tools
+              bash ./pack_kernerimage_cmd.sh
+              cd ..
+              cp tools/"${ARTIFACT_NAME}.img" ./
+            else
+              echo "未找到 tools/mkbootimg，下载mkbootimg..."
+              git clone https://android.googlesource.com/platform/system/tools/mkbootimg/
+              mkbootimg/mkbootimg.py "${cmdline[@]}"
+            fi
+          fi
+          ls
+
+      - name: Upload Kernel Artifact
+        if: steps.should_skip.outputs.skip != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          path: "${{ env.ARTIFACT_FILE }}"
+          archive: false
+          if-no-files-found: error

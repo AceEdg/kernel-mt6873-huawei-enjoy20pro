@@ -1,0 +1,65 @@
+name: Temp_Publish_Latest
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag'
+        required: true
+        default: 'temp-release'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get latest run id
+        id: get_run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN_ID=$(gh run list --repo "${{ github.repository }}" \
+            --workflow Build_Kernel.yml \
+            --status completed --limit 1 \
+            --json databaseId --jq '.[0].databaseId')
+          if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+            echo "::error::找不到已完成的运行"
+            exit 1
+          fi
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "使用 run: $RUN_ID"
+
+      - name: Download artifacts (throttled)
+        uses: ydshieh/download-artifact@034d574170fc2fbcc74842d25304666dad52f1ad
+        with:
+          run-id: ${{ steps.get_run.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ./artifacts
+          skip-decompress: true
+          chunk-delay: 1000      # 每批 5 个下载之间暂停 1 秒，避开二级速率限制
+
+      - name: List downloaded files
+        run: |
+          echo "文件总数: $(find ./artifacts -type f | wc -l)"
+          find ./artifacts -type f | head -20
+
+      - name: Delete existing release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "${{ inputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --yes --cleanup-tag || true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ inputs.tag }}" ./artifacts/*/* \
+            --repo "${{ github.repository }}" \
+            --title "${{ inputs.tag }}" \
+            --notes "来自 run ${{ steps.get_run.outputs.run_id }}" \
+            --draft
