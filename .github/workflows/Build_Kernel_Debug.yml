@@ -130,7 +130,7 @@ jobs:
             dvc-an20_harmonyos3.0)
               DEFCONFIG="merge_full_k6873v1_64_defconfig"
               os_version="10"
-              tool="gcc"
+              tool="clang"
               ak3="false" ;;
 
             *)
