@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         branch:
-          - harmonyos-3.0
+          - dvc-an20_harmonyos3.0
           - emui-10
         pm: [false, true]
 
@@ -127,7 +127,7 @@ jobs:
 
           case "$KEY" in
             # ---------- other / os 8 / gcc ----------
-            harmonyos-3.0)
+            dvc-an20_harmonyos3.0)
               DEFCONFIG="merge_full_k6873v1_64_defconfig"
               os_version="10"
               tool="gcc"
